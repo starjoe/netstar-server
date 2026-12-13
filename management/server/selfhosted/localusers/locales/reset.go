@@ -1,12 +1,12 @@
-package localusers
+package locales
 
 import "strings"
 
-type formText struct {
+type FormText struct {
 	Title, Guidance, Temporary, New, Confirm, Submit, Invalid string
 }
 
-var forms = map[string]formText{
+var forms = map[string]FormText{
 	"en":    {"Set a new password", "Use at least 8 characters with an uppercase letter, a number and a symbol. Sign in again after saving.", "Re-enter temporary password", "New password", "Confirm new password", "Save password", "Check the requirements and enter the same new password twice."},
 	"zh":    {"设置新密码", "请使用至少 8 个字符，包含大写字母、数字和特殊字符。保存后请用新密码重新登录。", "再次输入临时密码", "新密码", "确认新密码", "保存密码", "请检查密码要求，确保两次输入相同且与临时密码不同。"},
 	"zh-tw": {"設定新密碼", "請使用至少 8 個字元，包含大寫字母、數字和特殊字元。儲存後請用新密碼重新登入。", "再次輸入臨時密碼", "新密碼", "確認新密碼", "儲存密碼", "請檢查密碼要求，確保兩次輸入相同且與臨時密碼不同。"},
@@ -18,7 +18,7 @@ var forms = map[string]formText{
 	"ko":    {"새 비밀번호 설정", "대문자, 숫자, 기호를 포함해 8자 이상 입력하세요. 저장 후 다시 로그인하세요.", "임시 비밀번호 다시 입력", "새 비밀번호", "새 비밀번호 확인", "저장", "비밀번호 요구 사항과 확인 값을 확인하세요."},
 }
 
-func resetLanguage(header string) formText {
+func Reset(header string) FormText {
 	first, _, _ := strings.Cut(strings.ToLower(header), ",")
 	if strings.HasPrefix(first, "zh-tw") || strings.HasPrefix(first, "zh-hant") || strings.HasPrefix(first, "zh-hk") {
 		return forms["zh-tw"]

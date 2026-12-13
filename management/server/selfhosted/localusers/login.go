@@ -17,6 +17,7 @@ import (
 	"github.com/netbirdio/netbird/idp/dex/web"
 	"github.com/netbirdio/netbird/management/server"
 	"github.com/netbirdio/netbird/management/server/activity"
+	"github.com/netbirdio/netbird/management/server/selfhosted/localusers/locales"
 	"github.com/netbirdio/netbird/management/server/types"
 )
 
@@ -69,7 +70,7 @@ func (service *Service) LoginHandler(next http.Handler, audit auditLog) http.Han
 		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 		data := map[string]any{
 			"ReqPath": request.URL.Path, "Email": record.Email, "Invalid": submitting,
-			"Text": resetLanguage(request.Header.Get("Accept-Language")),
+			"Text": locales.Reset(request.Header.Get("Accept-Language")),
 		}
 		if err := resetPage.ExecuteTemplate(writer, "local_reset.html", data); err != nil {
 			http.Error(writer, "Unable to show password reset", http.StatusInternalServerError)
