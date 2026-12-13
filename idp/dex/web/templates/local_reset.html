@@ -1,0 +1,24 @@
+{{ template "header.html" . }}
+<div class="nb-card">
+    <h1 class="nb-heading">{{ .Text.Title }}</h1>
+    <p class="nb-subheading">{{ .Text.Guidance }}</p>
+    {{ if .Invalid }}<div class="nb-error" role="alert">{{ .Text.Invalid }}</div>{{ end }}
+    <form method="post">
+        <input type="hidden" name="login" value="{{ .Email }}" autocomplete="username">
+        <input type="hidden" name="netstar_reset" value="1">
+        <div class="nb-form-group">
+            <label class="nb-label" for="password">{{ .Text.Temporary }}</label>
+            <input class="nb-input" type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+        </div>
+        <div class="nb-form-group">
+            <label class="nb-label" for="new_password">{{ .Text.New }}</label>
+            <input class="nb-input" type="password" id="new_password" name="new_password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <div class="nb-form-group">
+            <label class="nb-label" for="confirm_password">{{ .Text.Confirm }}</label>
+            <input class="nb-input" type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <button type="submit" class="nb-btn">{{ .Text.Submit }}</button>
+    </form>
+</div>
+{{ template "footer.html" . }}

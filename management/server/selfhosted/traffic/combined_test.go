@@ -130,6 +130,7 @@ func TestCombined(t *testing.T) {
 	var capabilities map[string]bool
 	request("GET", "/selfhost/capabilities", nil, &capabilities, 200)
 	require.True(t, capabilities["traffic_events"])
+	require.False(t, capabilities["local_password_reset"])
 
 	var accounts []struct {
 		ID       string         `json:"id"`

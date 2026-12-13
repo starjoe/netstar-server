@@ -437,6 +437,14 @@ func (m *EmbeddedIdPManager) Handler() http.Handler {
 	return m.provider.Handler()
 }
 
+// LocalPasswordStore returns the embedded store only when local login is enabled.
+func (m *EmbeddedIdPManager) LocalPasswordStore() storage.Storage {
+	if m.config.LocalAuthDisabled {
+		return nil
+	}
+	return m.provider.Storage()
+}
+
 // Stop gracefully shuts down the embedded IdP provider.
 func (m *EmbeddedIdPManager) Stop(ctx context.Context) error {
 	return m.provider.Stop(ctx)

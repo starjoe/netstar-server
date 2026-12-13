@@ -19,6 +19,16 @@ Use this edition for **one organization and one Management instance**. Run Serve
 
 Management authorizes Dashboard requests, controls enrollment and configures reporting on NetBird clients. Events accepts flow reports, writes SQLite records and delivers webhooks. Both processes share an event database and a Unix socket in `events_data`. Only Server mounts the main Management volume. [Management changes](management/server/selfhosted/) · [Events entry point](management/cmd/events/) · [Upstream editions](https://docs.netbird.io/selfhosted/enterprise)
 
+## Reset a local user's password
+
+This change requires a Server and Dashboard built with the local reset feature. The older releases in the installation examples predate it. The embedded IdP and local sign-in must be enabled. The optional Events service is not required. An Owner or Admin who can update users can reset an active ordinary local user in the same account. The action excludes self, privileged roles, service users, pending or blocked users, external identities, child-account access and personal access tokens.
+
+`GET /api/selfhost/capabilities` reports `local_password_reset` for the caller. The Dashboard checks again on confirmation. `POST /api/selfhost/users/{userId}/reset-password` independently checks authorization and returns `temporary_password` and `expires_at` once with `Cache-Control: private, no-store`. Use HTTPS and keep response bodies out of logs. The user has 30 minutes to set a new password through the local sign-in page, then signs in again. A new reset supersedes the previous one. Expiration does not restore the old password.
+
+The Server invalidates local sign-in sessions and refresh tokens and rejects pre-reset JWTs. MFA, personal access tokens and existing device tunnels are unchanged. Audit events use `user.password.reset` and `user.password.change`. Use the external provider for federated passwords. Back up Management and Dex together. An outstanding reset depends on the new Server, including after expiry. Have users finish before rollback. A downgrade also removes the new JWT revocation check.
+
+For same-origin offline builds, use `--build-arg NETSTAR_BUNDLED_SOURCE=1` only when the Dashboard serves this exact Server source at `/licenses/server-source.tar.gz`.
+
 ## Install on a combined deployment
 
 For a new network, start with the [self-hosting quickstart](https://docs.netbird.io/selfhosted/selfhosted-quickstart). Run the commands below in the original Compose project with `docker-compose.yml`, the `netbird-server` and `dashboard` services and the `netbird` network. Migrate legacy split deployments first. The [deployment guide](SELFHOST.md) covers existing event databases and custom proxies. [Official combined-container migration](https://docs.netbird.io/selfhosted/migration/combined-container)

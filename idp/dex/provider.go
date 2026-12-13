@@ -2,6 +2,7 @@
 package dex
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -730,6 +731,9 @@ func (p *Provider) UpdateUserPassword(ctx context.Context, userID string, oldPas
 
 	// Update the password in storage
 	err = p.storage.UpdatePassword(ctx, user.Email, func(old storage.Password) (storage.Password, error) {
+		if old.UserID != user.UserID || !bytes.Equal(old.Hash, user.Hash) {
+			return old, errors.New("password changed concurrently")
+		}
 		old.Hash = newHash
 		return old, nil
 	})

@@ -32,9 +32,13 @@ type manager struct {
 
 	validator *nbjwt.Validator
 	extractor *nbjwt.ClaimsExtractor
+	checks    []TokenCheck
 }
 
-func NewManager(store store.Store, issuer, audience, keysLocation, userIdClaim string, allAudiences []string, idpRefreshKeys bool, keyFetcher nbjwt.KeyFetcher) Manager {
+// TokenCheck applies deployment-specific revocation checks to a verified JWT.
+type TokenCheck func(context.Context, string, *jwt.Token) error
+
+func NewManager(store store.Store, issuer, audience, keysLocation, userIdClaim string, allAudiences []string, idpRefreshKeys bool, keyFetcher nbjwt.KeyFetcher, checks ...TokenCheck) Manager {
 	var jwtValidator *nbjwt.Validator
 	if keyFetcher != nil {
 		jwtValidator = nbjwt.NewValidatorWithKeyFetcher(issuer, allAudiences, keyFetcher)
@@ -58,6 +62,7 @@ func NewManager(store store.Store, issuer, audience, keysLocation, userIdClaim s
 		store:     store,
 		validator: jwtValidator,
 		extractor: claimsExtractor,
+		checks:    checks,
 	}
 }
 
@@ -71,7 +76,12 @@ func (m *manager) ValidateAndParseToken(ctx context.Context, value string) (auth
 	if err != nil {
 		return auth.UserAuth{}, nil, err
 	}
-	return userAuth, token, err
+	for _, check := range m.checks {
+		if err := check(ctx, userAuth.UserId, token); err != nil {
+			return auth.UserAuth{}, nil, err
+		}
+	}
+	return userAuth, token, nil
 }
 
 func (m *manager) EnsureUserAccessByJWTGroups(ctx context.Context, userAuth auth.UserAuth, token *jwt.Token) (auth.UserAuth, error) {

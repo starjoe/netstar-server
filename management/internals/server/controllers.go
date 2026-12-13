@@ -99,6 +99,10 @@ func (s *BaseServer) AuthManager() auth.Manager {
 	}
 
 	return Create(s, func() auth.Manager {
+		var checks []auth.TokenCheck
+		if local := s.localUsers(); local != nil {
+			checks = append(checks, local.CheckToken)
+		}
 		return auth.NewManager(s.Store(),
 			issuer,
 			audience,
@@ -106,7 +110,7 @@ func (s *BaseServer) AuthManager() auth.Manager {
 			userIDClaim,
 			audiences,
 			signingKeyRefreshEnabled,
-			keyFetcher)
+			keyFetcher, checks...)
 	})
 }
 

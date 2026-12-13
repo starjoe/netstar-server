@@ -19,6 +19,16 @@ NetStar 为自托管的 NetBird 网络增加新设备审批、流量查询和事
 
 上游仍负责官方客户端和协议的演进。NetStar 在 Management 内处理审批、下发采集配置并校验控制台请求。Events 接收客户端报告、写入 SQLite 并推送记录。两个进程通过 `events_data` 卷共享事件库和 Unix socket。Management 的主数据卷仅挂载给 Server。[服务端改动](management/server/selfhosted/) · [事件进程](management/cmd/events/) · [上游版本说明](https://docs.netbird.io/selfhosted/enterprise)
 
+## 重置本地用户密码
+
+此功能要求 Server 与 Dashboard 都包含本次改动。下文示例所用的历史发行版尚未包含该功能。请启用内置身份提供方和本地登录，无需单独部署 Events。拥有用户更新权限的所有者或管理员可为同一账户中的正常普通本地用户重置密码。本人、特权角色、服务用户、待审批或已封禁用户、外部身份均不适用。禁止跨子账户操作和使用个人访问令牌调用。
+
+`GET /api/selfhost/capabilities` 按当前登录身份返回 `local_password_reset`。控制台在确认时复查。`POST /api/selfhost/users/{userId}/reset-password` 独立校验权限，仅在本次响应中返回 `temporary_password` 与 `expires_at`，并设置 `Cache-Control: private, no-store`。使用 HTTPS，禁止在代理和日志中记录响应正文。用户须在 30 分钟内从本地登录页设置新密码，然后重新登录。重复重置会使上一次临时密码失效。临时密码过期后，请重新发起重置，旧密码不会恢复。
+
+服务端清除本地登录会话与刷新令牌，拒绝重置前的 JWT。MFA、个人访问令牌和已建立的设备隧道保留。审计事件为 `user.password.reset` 和 `user.password.change`。外部身份的密码仍在原身份提供方管理。升级前请同步备份 Management 和 Dex 数据。回滚前应完成所有待改密流程，包括已经过期的重置。旧版不识别临时密码，也不会执行新增的 JWT 撤销检查。
+
+当控制台与登录页同源且控制台在 `/licenses/server-source.tar.gz` 提供本次构建对应的完整服务端源码时，可用 `--build-arg NETSTAR_BUNDLED_SOURCE=1` 让登录页指向该归档。
+
 ## 接入已有部署
 
 首次安装请先按[官方自托管指南](https://docs.netbird.io/selfhosted/selfhosted-quickstart)建好合并式环境。以下命令在原 Compose 项目目录执行，要求已有 `docker-compose.yml`、服务 `netbird-server`、`dashboard` 和网络 `netbird`。自有反向代理、旧版分离部署和已有流量数据库请先看[迁移步骤](SELFHOST.md#从官方自托管覆盖升级)。
