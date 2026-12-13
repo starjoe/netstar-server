@@ -12,11 +12,11 @@
         </div>
         <div class="nb-form-group">
             <label class="nb-label" for="new_password">{{ .Text.New }}</label>
-            <input class="nb-input" type="password" id="new_password" name="new_password" autocomplete="new-password" minlength="8" required>
+            <input class="nb-input" type="password" id="new_password" name="new_password" autocomplete="new-password" minlength="{{ .Minimum }}" required>
         </div>
         <div class="nb-form-group">
             <label class="nb-label" for="confirm_password">{{ .Text.Confirm }}</label>
-            <input class="nb-input" type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+            <input class="nb-input" type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="{{ .Minimum }}" required>
         </div>
         <button type="submit" class="nb-btn">{{ .Text.Submit }}</button>
     </form>

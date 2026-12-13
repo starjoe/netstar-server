@@ -23,16 +23,18 @@ import (
 )
 
 // Register also advertises manual approval when the optional flow store is absent.
-func Register(router *mux.Router, s *Store, pm permissions.Manager, canReset func(context.Context, auth.UserAuth) bool) {
+func Register(router *mux.Router, s *Store, pm permissions.Manager, localCapabilities func(context.Context, auth.UserAuth, map[string]any)) {
 	router.HandleFunc("/selfhost/capabilities", func(w http.ResponseWriter, r *http.Request) {
 		auth, err := nbcontext.GetUserAuthFromContext(r.Context())
 		if err != nil {
 			util.WriteErrorResponse("authentication required", 401, w)
 			return
 		}
-		resp := map[string]bool{"peer_approval": true, "traffic_events": s != nil}
+		resp := map[string]any{"peer_approval": true, "traffic_events": s != nil, "local_password_reset": false}
 		w.Header().Set("Cache-Control", "private, no-store")
-		resp["local_password_reset"] = canReset != nil && canReset(r.Context(), auth)
+		if localCapabilities != nil {
+			localCapabilities(r.Context(), auth, resp)
+		}
 		if s != nil && s.sink != "" && s.account == auth.AccountId {
 			resp["webhook_configured"] = true
 			var enabled bool

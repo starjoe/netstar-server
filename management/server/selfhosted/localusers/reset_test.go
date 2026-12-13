@@ -54,7 +54,7 @@ func setup(t *testing.T) (*Service, auth.UserAuth, string) {
 	t.Cleanup(func() { require.NoError(t, conn.Close()) })
 	require.NoError(t, db.AutoMigrate(&types.User{}))
 	store := memory.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	service, err := New(db, store)
+	service, err := New(db, store, "")
 	require.NoError(t, err)
 	ctx := t.Context()
 	actor := auth.UserAuth{UserId: "admin", AccountId: "account"}
@@ -134,7 +134,7 @@ func TestAdminReset(t *testing.T) {
 	require.Error(t, bcrypt.CompareHashAndPassword(record.Hash, []byte("Previous1!")))
 	require.Error(t, bcrypt.CompareHashAndPassword(record.Hash, []byte(result.TemporaryPassword)))
 
-	reopened, err := New(service.db, store)
+	reopened, err := New(service.db, store, "")
 	require.NoError(t, err)
 	login := reopened.LoginHandler(http.NotFoundHandler(), &events)
 	form := postLogin(login, result.TemporaryPassword, "", "")
@@ -184,6 +184,24 @@ func TestResetRestrictions(t *testing.T) {
 	record, err := service.store.GetPassword(t.Context(), testEmail)
 	require.NoError(t, err)
 	require.NoError(t, bcrypt.CompareHashAndPassword(record.Hash, []byte("Previous1!")))
+}
+
+func (service *Service) issue(ctx context.Context, caller auth.UserAuth, target string) (resetResponse, error) {
+	return service.issueForEmail(ctx, caller, target, testEmail)
+}
+
+func TestResetRejectsStaleEmail(t *testing.T) {
+	service, actor, target := setup(t)
+	var events auditEvents
+	require.Equal(t, http.StatusConflict, postAction(t, service, actor, target, "reset-password",
+		map[string]string{"expected_email": "old@example.test"}, &events))
+	require.Empty(t, events)
+	record, err := service.store.GetPassword(t.Context(), testEmail)
+	require.NoError(t, err)
+	require.NoError(t, bcrypt.CompareHashAndPassword(record.Hash, []byte("Previous1!")))
+	require.Equal(t, http.StatusOK, postAction(t, service, actor, target, "reset-password",
+		map[string]string{"expected_email": testEmail}, &events))
+	require.Len(t, events, 1)
 }
 
 func TestResetExpiryReplacementAndRevocation(t *testing.T) {

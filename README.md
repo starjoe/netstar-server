@@ -23,11 +23,33 @@ Management authorizes Dashboard requests, controls enrollment and configures rep
 
 This change requires a Server and Dashboard built with the local reset feature. The older releases in the installation examples predate it. The embedded IdP and local sign-in must be enabled. The optional Events service is not required. An Owner or Admin who can update users can reset an active ordinary local user in the same account. The action excludes self, privileged roles, service users, pending or blocked users, external identities, child-account access and personal access tokens.
 
-`GET /api/selfhost/capabilities` reports `local_password_reset` for the caller. The Dashboard checks again on confirmation. `POST /api/selfhost/users/{userId}/reset-password` independently checks authorization and returns `temporary_password` and `expires_at` once with `Cache-Control: private, no-store`. Use HTTPS and keep response bodies out of logs. The user has 30 minutes to set a new password through the local sign-in page, then signs in again. A new reset supersedes the previous one. Expiration does not restore the old password.
+`GET /api/selfhost/capabilities` reports `local_password_reset` for the caller. The Dashboard checks again on confirmation. `POST /api/selfhost/users/{userId}/reset-password` independently checks authorization and returns `temporary_password` and `expires_at` once with `Cache-Control: private, no-store`. Use HTTPS and keep request and response bodies out of logs. By default the user has 30 minutes to set a new password through the local sign-in page, then signs in again. A new reset supersedes the previous one. Expiration does not restore the old password.
 
 The Server invalidates local sign-in sessions and refresh tokens and rejects pre-reset JWTs. MFA, personal access tokens and existing device tunnels are unchanged. Audit events use `user.password.reset` and `user.password.change`. Use the external provider for federated passwords. Back up Management and Dex together. An outstanding reset depends on the new Server, including after expiry. Have users finish before rollback. A downgrade also removes the new JWT revocation check.
 
 For same-origin offline builds, use `--build-arg NETSTAR_BUNDLED_SOURCE=1` only when the Dashboard serves this exact Server source at `/licenses/server-source.tar.gz`.
+
+## Manage local users
+
+The same restrictions on operators and targets apply. Each action has a separate capability. Send a POST to `/api/selfhost/users/{userId}/` followed by the action name. Include `expected_email` from the displayed record. A stale address returns HTTP 409. Older Dashboard versions can still send an empty reset request.
+
+| Action | Capability | Additional requirements | Audit event |
+| --- | --- | --- | --- |
+| `profile` | `local_profile_edit` | Supply `expected_name`, `name` and `email`. Requires SQL-backed embedded Dex. | `user.local.profile.update` |
+| `profile` with a new email | `local_email_edit` | Local Owner confirms with their own `current_password`. Resolve pending resets and conflicting users or invitations first. | `user.local.profile.update` |
+| `reset-mfa` | `local_mfa_reset` | Local Owner confirms with their own `current_password`. Requires enabled local MFA and a confirmed TOTP enrollment. | `user.local.mfa.reset` |
+| `revoke-sessions` | `local_session_revoke` | One user per request. A pending password reset remains valid. | `user.local.sessions.revoke` |
+
+Verify the person's identity before resetting MFA. The next sign-in requires a new TOTP enrollment. Changing the email marks it unverified. Both operations end existing local sessions and preserve the password, personal tokens and connected devices. A name-only edit preserves sessions. Management and Dex commit separately. If a write fails, check both stores and the audit log before retrying. A compensating update cannot restore an ended session. Rolling back the image retains modified profiles and authenticator changes.
+
+Set these environment variables on the Management service and restart it. Invalid values prevent local account management from starting.
+
+| Variable | Default | Accepted values |
+| --- | --- | --- |
+| `NB_SELFHOST_PASSWORD_MIN_LENGTH` | `8` | 8–64 Unicode characters for new passwords, including setup and invitations. The maximum is 72 UTF-8 bytes. |
+| `NB_SELFHOST_RESET_TTL` | `30m` | A duration from `5m` to `1h` in whole seconds for newly issued temporary passwords. |
+
+Password changes and invitation acceptance require an uppercase letter, a digit and a special character. Existing passwords keep working. The client can read `local_password_min_length` and eligible administrators can read `local_reset_ttl_seconds` from the capabilities endpoint.
 
 ## Install on a combined deployment
 

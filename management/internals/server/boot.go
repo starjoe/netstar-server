@@ -210,8 +210,10 @@ func (s *BaseServer) APIHandler() http.Handler {
 		apiRouter := s.ApiRouter()
 		local := s.localUsers()
 		permissions := s.PermissionsManager()
-		traffic.Register(apiRouter, s.selfhostTraffic(), permissions, func(ctx context.Context, caller auth.UserAuth) bool {
-			return local != nil && local.CanManage(ctx, caller, permissions)
+		traffic.Register(apiRouter, s.selfhostTraffic(), permissions, func(ctx context.Context, caller auth.UserAuth, flags map[string]any) {
+			if local != nil {
+				local.Capabilities(ctx, caller, permissions, flags)
+			}
 		})
 		if local != nil {
 			local.Register(apiRouter, permissions, s.AccountManager())
@@ -261,7 +263,7 @@ func (s *BaseServer) localUsers() *localusers.Service {
 		if !ok || embedded == nil || embedded.IsLocalAuthDisabled() {
 			return nil
 		}
-		local, err := localusers.New(s.DBConn().DB(nil), embedded.LocalPasswordStore())
+		local, err := localusers.New(s.DBConn().DB(nil), embedded.LocalPasswordStore(), s.Config.DataStoreEncryptionKey)
 		if err != nil {
 			log.Fatalf("initialize local password resets: %v", err)
 		}

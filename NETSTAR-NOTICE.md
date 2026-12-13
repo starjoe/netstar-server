@@ -7,6 +7,8 @@ The upstream marks identify the original project and compatible clients.
 2026-12-13 · Added capability and permission checks for administrator resets
 of local passwords, single-use recovery, session revocation, sign-in prompts
 and audit events. Offline builds can link to the bundled Server source.
+Added local profile and email editing, TOTP reset, session revocation,
+owner confirmation, password length and expiration settings, and audit events.
 
 2026-12-12 · Changes include peer approval, traffic ingestion and storage,
 event webhooks, the separate Events process, NetStar sign-in, concurrent
@@ -42,6 +44,7 @@ local modifications and link it from the deployment.
 ## 中文说明
 
 2026 年 12 月 13 日新增管理员重置本地密码、功能与权限检查、一次性临时密码、登录会话撤销、强制改密和审计事件，并支持链接到离线包内的服务端源码。
+同日增加本地资料及登录邮箱编辑、验证器重置、单独结束会话、所有者确认、密码长度和有效期配置及对应审计事件。
 
 NetStar 由 starjoe 基于 NetBird 独立维护。2026 年 12 月 12 日的修改涉及设备审批、
 并发设备注册、流量采集与存储、事件推送、独立事件进程、登录界面、构建检查及镜像打包。

@@ -6,31 +6,39 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/mux"
 	"github.com/netbirdio/dex/storage"
 	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/time/rate"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/netbirdio/netbird/idp/dex"
 	"github.com/netbirdio/netbird/management/server/activity"
 	nbcontext "github.com/netbirdio/netbird/management/server/context"
+	"github.com/netbirdio/netbird/management/server/idp"
 	"github.com/netbirdio/netbird/management/server/permissions/modules"
 	"github.com/netbirdio/netbird/management/server/permissions/operations"
 	"github.com/netbirdio/netbird/management/server/types"
 	"github.com/netbirdio/netbird/shared/auth"
 	"github.com/netbirdio/netbird/shared/management/http/util"
+	"github.com/netbirdio/netbird/util/crypt"
 )
 
 const (
 	temporaryPrefix = "NS-"
 	lifetime        = 30 * time.Minute
+	lifetimeEnv     = "NB_SELFHOST_RESET_TTL"
 )
 
 var errDenied = errors.New("local password reset not allowed")
@@ -59,19 +67,41 @@ type resetResponse struct {
 
 // Service coordinates local password resets across Management and embedded Dex.
 type Service struct {
-	db    *gorm.DB
-	store storage.Storage
+	db        *gorm.DB
+	store     storage.Storage
+	encrypt   *crypt.FieldEncrypt
+	ttl       time.Duration
+	minLength int
+	reauth    *rate.Limiter
 }
 
 // New prepares the reset ledger without modifying the upstream user or Dex schemas.
-func New(db *gorm.DB, store storage.Storage) (*Service, error) {
+func New(db *gorm.DB, store storage.Storage, encryptionKey string) (*Service, error) {
 	if db == nil || store == nil {
 		return nil, errors.New("local reset requires Management and Dex storage")
+	}
+	minimum, err := idp.LocalPasswordMinimum()
+	if err != nil {
+		return nil, err
+	}
+	service := &Service{db: db, store: store, ttl: lifetime, minLength: minimum}
+	service.reauth = rate.NewLimiter(rate.Every(12*time.Second), 5)
+	if value := os.Getenv(lifetimeEnv); value != "" {
+		service.ttl, err = time.ParseDuration(value)
+		if err != nil || service.ttl < 5*time.Minute || service.ttl > time.Hour || service.ttl%time.Second != 0 {
+			return nil, fmt.Errorf("%s must be a duration between 5m and 1h in whole seconds", lifetimeEnv)
+		}
+	}
+	if encryptionKey != "" {
+		service.encrypt, err = crypt.NewFieldEncrypt(encryptionKey)
+		if err != nil {
+			return nil, fmt.Errorf("initialize local profile encryption: %w", err)
+		}
 	}
 	if err := db.AutoMigrate(&netstarPasswordReset{}); err != nil {
 		return nil, fmt.Errorf("initialize password reset ledger: %w", err)
 	}
-	return &Service{db: db, store: store}, nil
+	return service, nil
 }
 
 // CheckToken rejects local logins that predate the latest administrator reset.
@@ -156,6 +186,7 @@ func (service *Service) CanManage(ctx context.Context, caller auth.UserAuth, pm 
 
 // Register installs the admin action on the authenticated Management router.
 func (service *Service) Register(router *mux.Router, pm permissionChecker, audit auditLog) {
+	service.registerActions(router, pm, audit)
 	router.HandleFunc("/selfhost/users/{userId}/reset-password", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Cache-Control", "private, no-store")
 		ctx := request.Context()
@@ -165,7 +196,20 @@ func (service *Service) Register(router *mux.Router, pm permissionChecker, audit
 			return
 		}
 		target := mux.Vars(request)["userId"]
-		result, err := service.issue(ctx, caller, target)
+		var input struct {
+			ExpectedEmail string `json:"expected_email"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 4096))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&input); (err != nil && err != io.EOF) || decoder.Decode(new(any)) != io.EOF {
+			writeActionError(writer, errInvalid)
+			return
+		}
+		result, err := service.issueForEmail(ctx, caller, target, input.ExpectedEmail)
+		if errors.Is(err, errConflict) {
+			writeActionError(writer, errConflict)
+			return
+		}
 		if errors.Is(err, errDenied) {
 			util.WriteErrorResponse("user not eligible", http.StatusForbidden, writer)
 			return
@@ -179,7 +223,7 @@ func (service *Service) Register(router *mux.Router, pm permissionChecker, audit
 	}).Methods(http.MethodPost)
 }
 
-func (service *Service) issue(ctx context.Context, caller auth.UserAuth, target string) (resetResponse, error) {
+func (service *Service) issueForEmail(ctx context.Context, caller auth.UserAuth, target, expectedEmail string) (resetResponse, error) {
 	if target == caller.UserId || !dex.IsLocalUserID(target) {
 		return resetResponse{}, errDenied
 	}
@@ -196,21 +240,15 @@ func (service *Service) issue(ctx context.Context, caller auth.UserAuth, target 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 	defer cancel()
 	err = service.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		lockedRows := tx.Clauses(clause.Locking{Strength: "UPDATE"})
-		actor, err := activeUser(lockedRows.Session(&gorm.Session{}), caller.AccountId, caller.UserId)
-		if err != nil || !actor.HasAdminPower() {
-			return errDenied
-		}
-		user, err := activeUser(lockedRows.Session(&gorm.Session{}), caller.AccountId, target)
-		if err != nil || user.Role != types.UserRoleUser {
-			return errDenied
-		}
-		record, err := service.localPassword(ctx, target)
+		_, record, err := service.lockMember(ctx, tx, caller, target)
 		if err != nil {
 			return err
 		}
+		if expectedEmail != "" && !strings.EqualFold(expectedEmail, record.Email) {
+			return errConflict
+		}
 		now := time.Now().UTC().Truncate(time.Second)
-		result = resetResponse{TemporaryPassword: temporary, ExpiresAt: now.Add(lifetime)}
+		result = resetResponse{TemporaryPassword: temporary, ExpiresAt: now.Add(service.ttl)}
 		reset := netstarPasswordReset{
 			UserID: target, AccountID: caller.AccountId, RevokedAt: now.Unix(),
 			ExpiresAt: result.ExpiresAt.Unix(), Digest: digest(temporary, locked), LockedDigest: lockedDigest[:],
