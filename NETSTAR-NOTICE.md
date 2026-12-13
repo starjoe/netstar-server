@@ -6,6 +6,7 @@ The upstream marks identify the original project and compatible clients.
 
 2026-12-14 · Added optional email recovery for approved local members,
 TLS mail delivery, single-use codes, localized forms and recovery audit events.
+Release and image tags now append a numbered NetStar revision to the official version.
 
 2026-12-13 · Added capability and permission checks for administrator resets
 of local passwords, single-use recovery, session revocation, sign-in prompts
@@ -49,6 +50,7 @@ local modifications and link it from the deployment.
 2026 年 12 月 13 日新增管理员重置本地密码、功能与权限检查、一次性临时密码、登录会话撤销、强制改密和审计事件，并支持链接到离线包内的服务端源码。
 同日增加本地资料及登录邮箱编辑、验证器重置、单独结束会话、所有者确认、密码长度和有效期配置及对应审计事件。
 2026 年 12 月 14 日增加可选的本地用户邮件找回、加密邮件传输、一次性验证码、多语言找回页面及审计事件。
+同日调整发布流程，发行版和镜像标签在官方版本号后追加 NetStar 修订号。
 
 NetStar 由 starjoe 基于 NetBird 独立维护。2026 年 12 月 12 日的修改涉及设备审批、
 并发设备注册、流量采集与存储、事件推送、独立事件进程、登录界面、构建检查及镜像打包。

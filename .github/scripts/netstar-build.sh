@@ -16,14 +16,15 @@ if [[ -z ${version:-} ]]; then
   exit 1
 fi
 
-build="$version-r$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+build=$(git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "refs/tags/$version-netstar.*" |
+  bash .github/scripts/netstar-tag.sh "$version" "$revision")
 bundle="$RUNNER_TEMP/netstar"
 mkdir -p "$bundle"
 git archive --format=tar.gz --prefix="netstar-$build/" -o "$bundle/source.tar.gz" "$revision"
 cp NETSTAR-NOTICE.md "$bundle/"
 {
   echo "NETSTAR_TAG=$build"
-  echo "NETSTAR_VERSION=$version+netstar.${revision:0:12}"
+  echo "NETSTAR_VERSION=$version+netstar.${build##*.}"
   echo "NETSTAR_REVISION=$revision"
   echo "NETSTAR_SOURCE_ARCHIVE=$bundle/source.tar.gz"
 } >> "$GITHUB_ENV"

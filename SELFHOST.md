@@ -1,29 +1,29 @@
 # NetStar 部署、迁移和回滚
 
-适用于单组织、单 Management 实例。示例采用 Server [v0.85.1](https://github.com/starjoe/netstar-server/releases/tag/v0.85.1) 与 Dashboard [v2.101.0](https://github.com/starjoe/netstar-dashboard/releases/tag/v2.101.0)。服务器和事件进程运行在同一台主机，共享事件卷。原 Management 数据卷仅由 Server 使用。[功能差异及许可](README.zh-CN.md) · [控制台使用说明](https://github.com/starjoe/netstar-dashboard/blob/selfhost-traffic/README.zh-CN.md)
+适用于单组织、单 Management 实例。示例采用 Server [v0.85.1-netstar.1](https://github.com/starjoe/netstar-server/releases/tag/v0.85.1-netstar.1) 与 Dashboard [v2.101.0-netstar.1](https://github.com/starjoe/netstar-dashboard/releases/tag/v2.101.0-netstar.1)。服务器和事件进程运行在同一台主机，共享事件卷。原 Management 数据卷仅由 Server 使用。[功能差异及许可](README.zh-CN.md) · [控制台使用说明](https://github.com/starjoe/netstar-dashboard/blob/selfhost-traffic/README.zh-CN.md)
 
 ## 使用自动打包的镜像
 
 从两个 Release 页面分别下载五个附件，或在原部署目录用以下命令下载和导入。每个仓库使用单独目录。Server 压缩包内有配套的 Server 和 Events 两个镜像。先备份已有的覆盖文件再提取新版本。
 
 ```sh
-gh release download v0.85.1 -R starjoe/netstar-server -D server
-gh release download v2.101.0 -R starjoe/netstar-dashboard -D dashboard
+gh release download v0.85.1-netstar.1 -R starjoe/netstar-server -D server
+gh release download v2.101.0-netstar.1 -R starjoe/netstar-dashboard -D dashboard
 (cd server && sha256sum -c SHA256SUMS && docker load -i netbird-server-images-linux-amd64.tar.gz)
 (cd dashboard && sha256sum -c SHA256SUMS && docker load -i netbird-dashboard-linux-amd64.tar.gz)
 tar -xzf server/source.tar.gz --strip-components=1 --wildcards '*/compose.events.split.yaml'
 awk -F/ '/^Source / {print "NETSTAR_SERVER_REVISION=" $NF}' server/BUILD.txt
 ```
 
-把上一步输出的 `NETSTAR_SERVER_REVISION` 写入 Compose 目录的 `.env`，让控制台指向本次构建的后端源码。`BUILD.txt` 包含上游与二开提交、镜像标签和摘要。两个仓库分别跟进上游稳定版，升级 PR 在必需测试通过后自动合并，镜像构建及附件校验成功后正式发布。后续同号重建可在 GitHub Actions 查看，已发布版本的附件保持固定。
+把上一步输出的 `NETSTAR_SERVER_REVISION` 写入 Compose 目录的 `.env`，让控制台指向本次构建的后端源码。`BUILD.txt` 包含上游与二开提交、镜像标签和摘要。两个仓库分别跟进上游稳定版，升级 PR 在必需测试通过后自动合并，镜像构建及附件校验成功后正式发布。核对官方版本时去掉 `-netstar.N` 后缀，部署时使用完整标签。每个官方版本独立计数，已发布版本的附件保持固定。
 
 ## 从源码构建
 
 Dashboard 需要 Node.js 24，Docker 需要支持构建 Linux 容器。从同一个目录克隆两个仓库，再构建镜像。
 
 ```sh
-git clone -b v0.85.1 https://github.com/starjoe/netstar-server.git
-git clone -b v2.101.0 https://github.com/starjoe/netstar-dashboard.git
+git clone -b v0.85.1-netstar.1 https://github.com/starjoe/netstar-server.git
+git clone -b v2.101.0-netstar.1 https://github.com/starjoe/netstar-dashboard.git
 mkdir -p dist
 git -C netstar-server archive --format=tar.gz -o ../dist/server-source.tar.gz HEAD
 git -C netstar-dashboard archive --format=tar.gz -o ../dist/dashboard-source.tar.gz HEAD
