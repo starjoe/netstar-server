@@ -73,6 +73,7 @@ type Service struct {
 	ttl       time.Duration
 	minLength int
 	reauth    *rate.Limiter
+	recovery  *emailRecovery
 }
 
 // New prepares the reset ledger without modifying the upstream user or Dex schemas.
@@ -85,6 +86,12 @@ func New(db *gorm.DB, store storage.Storage, encryptionKey string) (*Service, er
 		return nil, err
 	}
 	service := &Service{db: db, store: store, ttl: lifetime, minLength: minimum}
+	if enabled := os.Getenv(idp.LocalRecoveryEnv); enabled != "" && enabled != "false" {
+		service.recovery, err = newEmailRecovery()
+		if err != nil {
+			return nil, err
+		}
+	}
 	service.reauth = rate.NewLimiter(rate.Every(12*time.Second), 5)
 	if value := os.Getenv(lifetimeEnv); value != "" {
 		service.ttl, err = time.ParseDuration(value)

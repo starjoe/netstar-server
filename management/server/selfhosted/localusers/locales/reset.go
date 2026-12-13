@@ -21,16 +21,21 @@ var forms = map[string]FormText{
 	"ko":    {"새 비밀번호 설정", "대문자, 숫자, 기호를 포함해 %d자 이상, 72바이트 이하로 입력하세요. 저장 후 다시 로그인하세요.", "임시 비밀번호 다시 입력", "새 비밀번호", "새 비밀번호 확인", "저장", "비밀번호 요구 사항과 확인 값을 확인하세요."},
 }
 
-func Reset(header string, minimum int) FormText {
+func language(header string) string {
 	first, _, _ := strings.Cut(strings.ToLower(header), ",")
-	text := forms["en"]
 	if strings.HasPrefix(first, "zh-tw") || strings.HasPrefix(first, "zh-hant") || strings.HasPrefix(first, "zh-hk") {
-		text = forms["zh-tw"]
-	} else if len(first) >= 2 {
-		if translated, ok := forms[first[:2]]; ok {
-			text = translated
+		return "zh-tw"
+	}
+	if len(first) >= 2 {
+		if _, ok := forms[first[:2]]; ok {
+			return first[:2]
 		}
 	}
+	return "en"
+}
+
+func Reset(header string, minimum int) FormText {
+	text := forms[language(header)]
 	text.Guidance = fmt.Sprintf(text.Guidance, minimum)
 	return text
 }

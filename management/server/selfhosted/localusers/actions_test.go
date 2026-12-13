@@ -182,15 +182,20 @@ func TestLocalActionsDenyInvalidTargets(t *testing.T) {
 	require.Error(t, service.CheckToken(t.Context(), target, &jwt.Token{Claims: jwt.MapClaims{"iat": float64(time.Now().Unix() + 5)}}))
 }
 
-func TestFailedManagementCommitRestoresLogin(t *testing.T) {
-	service, owner, target := localOwner(t)
-	ctx := t.Context()
+func failSessionCommit(t *testing.T, service *Service) {
+	t.Helper()
 	require.NoError(t, service.db.Exec("PRAGMA foreign_keys = ON").Error)
 	require.NoError(t, service.db.Exec(`CREATE TABLE commit_guard (
 		id TEXT REFERENCES accounts(id) DEFERRABLE INITIALLY DEFERRED
 	)`).Error)
 	require.NoError(t, service.db.Exec(`CREATE TRIGGER fail_commit AFTER INSERT ON netstar_password_resets
 		BEGIN INSERT INTO commit_guard VALUES ('missing'); END`).Error)
+}
+
+func TestFailedManagementCommitRestoresLogin(t *testing.T) {
+	service, owner, target := localOwner(t)
+	ctx := t.Context()
+	failSessionCommit(t, service)
 	require.NoError(t, service.store.CreateUserIdentity(ctx, storage.UserIdentity{
 		UserID: "person", ConnectorID: dex.LocalConnectorID,
 		MFASecrets: map[string]*storage.MFASecret{idp.DefaultTOTPAuthenticatorID: {Confirmed: true}},

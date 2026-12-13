@@ -27,6 +27,24 @@ NetStar 为自托管的 NetBird 网络增加新设备审批、流量查询和事
 
 服务端清除本地登录会话与刷新令牌，拒绝重置前的 JWT。MFA、个人访问令牌和已建立的设备隧道保留。审计事件为 `user.password.reset` 和 `user.password.change`。外部身份的密码仍在原身份提供方管理。升级前请同步备份 Management 和 Dex 数据。回滚前应完成所有待改密流程，包括已经过期的重置。旧版不识别临时密码，也不会执行新增的 JWT 撤销检查。
 
+## 可选邮件找回
+
+默认关闭，适用于单个 Management 实例和内置本地登录页。请通过独立渠道核实邮箱归属，从登录后的 `/api/users?service_user=false` 响应读取成员的 `id` 和邮箱。创建用户时填写的邮箱本身不能证明归属。仅允许正常的普通本地用户使用。所有者、管理员、外部身份、服务用户、已封禁或待审批用户均不适用。
+
+在 Management 服务配置以下环境变量，使用部署环境的密钥管理工具注入凭据并重启。显式启用后配置无效或不完整会阻止服务启动。
+
+| 环境变量 | 配置 |
+| --- | --- |
+| `NB_SELFHOST_EMAIL_RECOVERY` | 设为 `true` 启用，设为 `false` 或不设置即关闭 |
+| `NB_SELFHOST_RECOVERY_USERS` | 以 Management 用户 ID 为键、已核实邮箱为值的 JSON 对象，例如 `{"<本地用户ID>":"member@example.org"}`。将占位符替换为实际 ID |
+| `NB_SELFHOST_SMTP_ADDR` | SMTP 主机名和端口，例如 `smtp.example.org:465`。要求隐式 TLS、可信证书和 AUTH PLAIN 认证 |
+| `NB_SELFHOST_SMTP_FROM` | 发件邮箱，不带显示名称 |
+| `NB_SELFHOST_SMTP_USERNAME`、`NB_SELFHOST_SMTP_PASSWORD` | 专用 SMTP 账号和凭据 |
+
+请使用 HTTPS，将 `/oauth2/` 转发给 Server 并保留原始主机名。避免记录表单正文。在本地登录页点击 **Forgot password?**，只在自己的同一站点输入验证码，完成后返回原标签页重新登录。所有邮箱的申请提示相同。验证码 10 分钟有效，输错 5 次后失效。有效期内重复申请不会替换验证码，可通过 **已有验证码** 重新打开表单。服务端仅在内存中保留摘要，重启会使所有未用验证码失效。服务端按实例限流，建议在可信反向代理上增加按客户端限流。
+
+提交时会复查用户 ID、角色、两边存储的邮箱及密码状态。管理员发起的未完成重置优先。更换邮箱后需移除旧配置，重新核实归属。申请验证码不会影响已有登录，成功改密后才会结束会话，保留原 MFA 并要求正常登录。审计事件为 `user.local.recovery.sent` 和 `user.local.password.recovered`，前者表示 SMTP 中继已接收邮件。关闭开关并重启即可停用，已修改的密码继续有效。
+
 当控制台与登录页同源且控制台在 `/licenses/server-source.tar.gz` 提供本次构建对应的完整服务端源码时，可用 `--build-arg NETSTAR_BUNDLED_SOURCE=1` 让登录页指向该归档。
 
 ## 本地用户管理

@@ -305,10 +305,12 @@ const (
 	// AccountPQMLKEMModeUpdated indicates that a user changed the minimum ML-KEM post-quantum mode of the account
 	AccountPQMLKEMModeUpdated Activity = 149
 
-	LocalPasswordReset   Activity = 90001
-	LocalProfileUpdated  Activity = 90002
-	LocalMFAReset        Activity = 90003
-	LocalSessionsRevoked Activity = 90004
+	LocalPasswordReset     Activity = 90001
+	LocalProfileUpdated    Activity = 90002
+	LocalMFAReset          Activity = 90003
+	LocalSessionsRevoked   Activity = 90004
+	LocalRecoverySent      Activity = 90005
+	LocalPasswordRecovered Activity = 90006
 
 	AccountDeleted Activity = 99999
 )
@@ -442,11 +444,13 @@ var activityMap = map[Activity]Code{
 
 	JobCreatedByUser: {"Create Job for peer", "peer.job.create"},
 
-	UserPasswordChanged:  {"User password changed", "user.password.change"},
-	LocalPasswordReset:   {"Local user password reset", "user.password.reset"},
-	LocalProfileUpdated:  {"Local profile updated", "user.local.profile.update"},
-	LocalMFAReset:        {"Local authenticator reset", "user.local.mfa.reset"},
-	LocalSessionsRevoked: {"Local sessions revoked", "user.local.sessions.revoke"},
+	UserPasswordChanged:    {"User password changed", "user.password.change"},
+	LocalPasswordReset:     {"Local user password reset", "user.password.reset"},
+	LocalProfileUpdated:    {"Local profile updated", "user.local.profile.update"},
+	LocalMFAReset:          {"Local authenticator reset", "user.local.mfa.reset"},
+	LocalSessionsRevoked:   {"Local sessions revoked", "user.local.sessions.revoke"},
+	LocalRecoverySent:      {"Local recovery code sent", "user.local.recovery.sent"},
+	LocalPasswordRecovered: {"Local password recovered", "user.local.password.recovered"},
 
 	UserInviteLinkCreated:     {"User invite link created", "user.invite.link.create"},
 	UserInviteLinkAccepted:    {"User invite link accepted", "user.invite.link.accept"},
