@@ -43,10 +43,12 @@ import (
 	nbhttp "github.com/netbirdio/netbird/management/server/http"
 	"github.com/netbirdio/netbird/management/server/http/middleware"
 	"github.com/netbirdio/netbird/management/server/idp"
+	"github.com/netbirdio/netbird/management/server/selfhosted/localusers"
 	"github.com/netbirdio/netbird/management/server/selfhosted/traffic"
 	"github.com/netbirdio/netbird/management/server/store"
 	"github.com/netbirdio/netbird/management/server/telemetry"
 	"github.com/netbirdio/netbird/management/server/types"
+	"github.com/netbirdio/netbird/shared/auth"
 	mgmtProto "github.com/netbirdio/netbird/shared/management/proto"
 	"github.com/netbirdio/netbird/shared/ratelimit"
 	"github.com/netbirdio/netbird/trustedproxy"
@@ -206,7 +208,14 @@ func (s *BaseServer) APIHandler() http.Handler {
 
 	_ = CreateNamed(s, "http_v0api", func() http.Handler {
 		apiRouter := s.ApiRouter()
-		traffic.Register(apiRouter, s.selfhostTraffic(), s.PermissionsManager())
+		local := s.localUsers()
+		permissions := s.PermissionsManager()
+		traffic.Register(apiRouter, s.selfhostTraffic(), permissions, func(ctx context.Context, caller auth.UserAuth) bool {
+			return local != nil && local.CanManage(ctx, caller, permissions)
+		})
+		if local != nil {
+			local.Register(apiRouter, permissions, s.AccountManager())
+		}
 		_, err := nbhttp.NewAPIHandler(
 			context.Background(), apiRouter, s.AccountManager(), s.NetworksManager(), s.ResourcesManager(), s.RoutesManager(),
 			s.GroupsManager(), s.GeoLocationManager(), s.PermissionsManager(), s.SettingsManager(), s.ZonesManager(),
@@ -239,7 +248,25 @@ func (s *BaseServer) IDPHandler() http.Handler {
 	if !ok || embeddedIdP == nil {
 		return nil
 	}
-	return cors.AllowAll().Handler(embeddedIdP.Handler())
+	handler := embeddedIdP.Handler()
+	if local := s.localUsers(); local != nil {
+		handler = local.LoginHandler(handler, s.AccountManager())
+	}
+	return cors.AllowAll().Handler(handler)
+}
+
+func (s *BaseServer) localUsers() *localusers.Service {
+	return Create(s, func() *localusers.Service {
+		embedded, ok := s.IdpManager().(*idp.EmbeddedIdPManager)
+		if !ok || embedded == nil || embedded.IsLocalAuthDisabled() {
+			return nil
+		}
+		local, err := localusers.New(s.DBConn().DB(nil), embedded.LocalPasswordStore())
+		if err != nil {
+			log.Fatalf("initialize local password resets: %v", err)
+		}
+		return local
+	})
 }
 
 // Router returns the root HTTP router with the shared API middleware applied. With the MCP

@@ -11,7 +11,10 @@ COPY . .
 
 ARG NETSTAR_VERSION
 ARG NETSTAR_REVISION
-RUN if [ -n "$NETSTAR_REVISION" ]; then \
+ARG NETSTAR_BUNDLED_SOURCE
+RUN if [ "$NETSTAR_BUNDLED_SOURCE" = "1" ]; then \
+      sed -i 's|https://github.com/starjoe/netstar-server/tree/selfhost-traffic|/licenses/server-source.tar.gz|' idp/dex/web/templates/footer.html; \
+    elif [ -n "$NETSTAR_REVISION" ]; then \
       echo "$NETSTAR_REVISION" | grep -Eq '^[a-f0-9]{40}$' && \
       sed -i "s|tree/selfhost-traffic|archive/${NETSTAR_REVISION}.tar.gz|" idp/dex/web/templates/footer.html; \
     fi && \
