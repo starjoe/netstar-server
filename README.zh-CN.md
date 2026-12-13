@@ -21,7 +21,7 @@ NetStar 为自托管的 NetBird 网络增加新设备审批、流量查询和事
 
 ## 重置本地用户密码
 
-此功能要求 Server 与 Dashboard 都包含本次改动。下文示例所用的历史发行版尚未包含该功能。请启用内置身份提供方和本地登录，无需单独部署 Events。拥有用户更新权限的所有者或管理员可为同一账户中的正常普通本地用户重置密码。本人、特权角色、服务用户、待审批或已封禁用户、外部身份均不适用。禁止跨子账户操作和使用个人访问令牌调用。
+请使用下文示例中的配套 NetStar Server 和 Dashboard，启用内置身份提供方和本地登录，无需单独部署 Events。拥有用户更新权限的所有者或管理员可为同一账户中的正常普通本地用户重置密码。本人、特权角色、服务用户、待审批或已封禁用户、外部身份均不适用。禁止跨子账户操作和使用个人访问令牌调用。
 
 `GET /api/selfhost/capabilities` 按当前登录身份返回 `local_password_reset`。控制台在确认时复查。`POST /api/selfhost/users/{userId}/reset-password` 独立校验权限，仅在本次响应中返回 `temporary_password` 与 `expires_at`，并设置 `Cache-Control: private, no-store`。使用 HTTPS，禁止在代理和日志中记录请求或响应正文。用户须在有效期内（默认 30 分钟）从本地登录页设置新密码，然后重新登录。重复重置会使上一次临时密码失效。临时密码过期后，请重新发起重置，旧密码不会恢复。
 
@@ -75,11 +75,11 @@ NetStar 为自托管的 NetBird 网络增加新设备审批、流量查询和事
 
 ### 1. 下载并核验
 
-下例使用 GitHub CLI，示例组合为 Server `v0.85.1` 与 Dashboard `v2.101.0`。两个项目独立编号。升级时先核对现网版本，备份配置、Management 数据库和已有事件卷，记录原镜像摘要。将两个仓库的附件分别保存，避免同名源码和校验文件相互覆盖。
+下例使用 GitHub CLI，示例组合为 Server `v0.85.1-netstar.1` 与 Dashboard `v2.101.0-netstar.1`。两个项目独立编号。升级时先核对现网版本，备份配置、Management 数据库和已有事件卷，记录原镜像摘要。将两个仓库的附件分别保存，避免同名源码和校验文件相互覆盖。
 
 ```sh
-gh release download v0.85.1 -R starjoe/netstar-server -D server
-gh release download v2.101.0 -R starjoe/netstar-dashboard -D dashboard
+gh release download v0.85.1-netstar.1 -R starjoe/netstar-server -D server
+gh release download v2.101.0-netstar.1 -R starjoe/netstar-dashboard -D dashboard
 (cd server && sha256sum -c SHA256SUMS && docker load -i netbird-server-images-linux-amd64.tar.gz)
 (cd dashboard && sha256sum -c SHA256SUMS && docker load -i netbird-dashboard-linux-amd64.tar.gz)
 tar -xzf server/source.tar.gz --strip-components=1 --wildcards '*/compose.events.split.yaml'
@@ -106,9 +106,9 @@ docker compose -f docker-compose.yml -f compose.events.split.yaml ps
 
 ## 构建与版本跟踪
 
-每小时检查 NetBird 最新稳定版。自动升级 PR 构建两个进程并验证注册、审批、上报和推送。必需测试通过且目标分支仍匹配时自动合并。冲突或测试失败会保留 PR，处理后可在 **Sync official releases** 输入编号重跑。新版本构建完成并校验附件后，以相同的上游版本号正式发布。[同步记录](https://github.com/starjoe/netstar-server/actions/workflows/selfhost-upstream.yml) · [源码构建](SELFHOST.md#从源码构建)
+每小时检查 NetBird 最新稳定版。自动升级 PR 构建两个进程并验证注册、审批、上报和推送。必需测试通过且目标分支仍匹配时自动合并。冲突或测试失败会保留 PR，处理后可在 **Sync official releases** 输入编号重跑。确认已合入官方最新稳定版并校验附件后正式发布。[同步记录](https://github.com/starjoe/netstar-server/actions/workflows/selfhost-upstream.yml) · [源码构建](SELFHOST.md#从源码构建)
 
-`BUILD.txt` 记录上游提交、NetStar 提交、构建链接和镜像摘要。`source.tar.gz` 包含两个进程的对应源码与构建脚本。镜像的 `-r<运行编号>.<次数>` 后缀区分同一基线上的不同构建。已发布标签固定于首次正式发布的提交。
+GitHub Release 和两个镜像的标签都保留官方 `vX.Y.Z`，只追加 `-netstar.N`。每个官方版本从 `1` 开始，同一版本下发布新提交时递增，重跑已发布的提交会保留原有标签和附件。程序内部用 `+netstar.N` 标记构建信息。`BUILD.txt` 记录上游提交、NetStar 提交、构建链接和镜像摘要。`source.tar.gz` 包含两个进程的对应源码与构建脚本。
 
 ## 版权与许可
 

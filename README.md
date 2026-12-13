@@ -21,7 +21,7 @@ Management authorizes Dashboard requests, controls enrollment and configures rep
 
 ## Reset a local user's password
 
-This change requires a Server and Dashboard built with the local reset feature. The older releases in the installation examples predate it. The embedded IdP and local sign-in must be enabled. The optional Events service is not required. An Owner or Admin who can update users can reset an active ordinary local user in the same account. The action excludes self, privileged roles, service users, pending or blocked users, external identities, child-account access and personal access tokens.
+Use the paired NetStar releases in the installation example and enable the embedded IdP and local sign-in. The optional Events service is not required. An Owner or Admin who can update users can reset an active ordinary local user in the same account. The action excludes self, privileged roles, service users, pending or blocked users, external identities, child-account access and personal access tokens.
 
 `GET /api/selfhost/capabilities` reports `local_password_reset` for the caller. The Dashboard checks again on confirmation. `POST /api/selfhost/users/{userId}/reset-password` independently checks authorization and returns `temporary_password` and `expires_at` once with `Cache-Control: private, no-store`. Use HTTPS and keep request and response bodies out of logs. By default the user has 30 minutes to set a new password through the local sign-in page, then signs in again. A new reset supersedes the previous one. Expiration does not restore the old password.
 
@@ -75,11 +75,11 @@ For a new network, start with the [self-hosting quickstart](https://docs.netbird
 
 ### 1. Download and check the images
 
-The example uses GitHub CLI, Server `v0.85.1` and Dashboard `v2.101.0`. Each follows its own upstream version. Check your installed versions, save the original image digests and back up configuration, Management data and any event volume before switching. Use separate download directories because both releases include files with the same names.
+The example uses GitHub CLI, Server `v0.85.1-netstar.1` and Dashboard `v2.101.0-netstar.1`. Each follows its own upstream version. Check your installed versions, save the original image digests and back up configuration, Management data and any event volume before switching. Use separate download directories because both releases include files with the same names.
 
 ```sh
-gh release download v0.85.1 -R starjoe/netstar-server -D server
-gh release download v2.101.0 -R starjoe/netstar-dashboard -D dashboard
+gh release download v0.85.1-netstar.1 -R starjoe/netstar-server -D server
+gh release download v2.101.0-netstar.1 -R starjoe/netstar-dashboard -D dashboard
 (cd server && sha256sum -c SHA256SUMS && docker load -i netbird-server-images-linux-amd64.tar.gz)
 (cd dashboard && sha256sum -c SHA256SUMS && docker load -i netbird-dashboard-linux-amd64.tar.gz)
 tar -xzf server/source.tar.gz --strip-components=1 --wildcards '*/compose.events.split.yaml'
@@ -106,9 +106,9 @@ To roll back, resolve pending approvals, save the event volume and stop the thre
 
 ## Builds and release policy
 
-An hourly job checks for stable NetBird releases. It opens a sync PR, builds both processes and tests enrollment, approval, traffic ingestion and delivery. A successful compatibility check on the current base permits automatic merge. Conflicts and failing tests leave the PR open. After resolving them, rerun **Sync official releases** with its PR number. A successful image build and verified uploads publish the matching upstream version. [Sync workflow](https://github.com/starjoe/netstar-server/actions/workflows/selfhost-upstream.yml) · [Build commands](SELFHOST.md#从源码构建)
+An hourly job checks for stable NetBird releases. It opens a sync PR, builds both processes and tests enrollment, approval, traffic ingestion and delivery. A successful compatibility check on the current base permits automatic merge. Conflicts and failing tests leave the PR open. After resolving them, rerun **Sync official releases** with its PR number. Publication requires the latest official stable release in the build history and verified assets. [Sync workflow](https://github.com/starjoe/netstar-server/actions/workflows/selfhost-upstream.yml) · [Build commands](SELFHOST.md#从源码构建)
 
-`BUILD.txt` identifies the upstream revision, NetStar commit, build and image digests. `source.tar.gz` includes the source and build scripts for both processes. Image tags end in `-r<run>.<attempt>` to distinguish builds. Published release tags stay pinned to the original release commit.
+GitHub releases and both image tags keep the official `vX.Y.Z` and append `-netstar.N`. Each new upstream version starts at `1`. A new commit on the same version increments `N`. Repeating a published commit preserves its tag and assets. The running version uses `+netstar.N` as build metadata. `BUILD.txt` identifies the upstream revision, NetStar commit, build and image digests. `source.tar.gz` includes source and build scripts for both processes.
 
 ## Copyright and licenses
 
