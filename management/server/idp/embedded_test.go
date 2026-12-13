@@ -14,6 +14,7 @@ import (
 )
 
 func TestEmbeddedIdPManager_CreateUser_EndToEnd(t *testing.T) {
+	t.Setenv("NB_SELFHOST_PASSWORD_MIN_LENGTH", "64")
 	ctx := context.Background()
 
 	// Create a temporary directory for the test
@@ -49,14 +50,11 @@ func TestEmbeddedIdPManager_CreateUser_EndToEnd(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, userData)
 
-	t.Logf("Created user: ID=%s, Email=%s, Name=%s, Password=%s",
-		userData.ID, userData.Email, userData.Name, userData.Password)
-
 	// Verify user data
 	assert.Equal(t, email, userData.Email)
 	assert.Equal(t, name, userData.Name)
 	assert.NotEmpty(t, userData.ID)
-	assert.NotEmpty(t, userData.Password)
+	assert.Equal(t, 64, len(userData.Password))
 	assert.Equal(t, accountID, userData.AppMetadata.WTAccountID)
 	assert.Equal(t, invitedByEmail, userData.AppMetadata.WTInvitedBy)
 

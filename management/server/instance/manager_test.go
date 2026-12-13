@@ -304,6 +304,13 @@ func TestRollbackSetup_ReturnsDeleteErrorButReloadsSetupState(t *testing.T) {
 	assert.True(t, required, "setup state should be reloaded even when user deletion fails")
 }
 
+func TestSetupPasswordMinimum(t *testing.T) {
+	t.Setenv("NB_SELFHOST_PASSWORD_MIN_LENGTH", "12")
+	manager := &DefaultManager{}
+	require.ErrorContains(t, manager.validateSetupInfo("owner@example.test", "密码ABC123!", "Owner"), "12 characters")
+	require.NoError(t, manager.validateSetupInfo("owner@example.test", "密码ABC123!XYZ", "Owner"))
+}
+
 func TestDefaultManager_ValidateSetupRequest(t *testing.T) {
 	manager := &DefaultManager{setupRequired: true}
 
@@ -379,7 +386,7 @@ func TestDefaultManager_ValidateSetupRequest(t *testing.T) {
 			password:    "aaaaaaaabbbbbbbbccccccccddddddddeeeeeeeeffffffffgggggggghhhhhhhhiiiiiiiij",
 			userName:    "Admin User",
 			expectError: true,
-			errorMsg:    "password must be at most 72 characters",
+			errorMsg:    "password must be at most 72 bytes",
 		},
 	}
 

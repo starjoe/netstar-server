@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	goversion "github.com/hashicorp/go-version"
 	"github.com/netbirdio/dex/storage"
@@ -274,11 +275,15 @@ func (m *DefaultManager) validateSetupInfo(email, password, name string) error {
 	if password == "" {
 		return status.Errorf(status.InvalidArgument, "password is required")
 	}
-	if len(password) < 8 {
-		return status.Errorf(status.InvalidArgument, "password must be at least 8 characters")
+	minimum, err := idp.LocalPasswordMinimum()
+	if err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(password) < minimum {
+		return status.Errorf(status.InvalidArgument, "password must be at least %d characters", minimum)
 	}
 	if len(password) > 72 {
-		return status.Errorf(status.InvalidArgument, "password must be at most 72 characters")
+		return status.Errorf(status.InvalidArgument, "password must be at most 72 bytes")
 	}
 	return nil
 }

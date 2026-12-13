@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/netbirdio/dex/storage"
 	"golang.org/x/crypto/bcrypt"
@@ -70,7 +69,7 @@ func (service *Service) LoginHandler(next http.Handler, audit auditLog) http.Han
 		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 		data := map[string]any{
 			"ReqPath": request.URL.Path, "Email": record.Email, "Invalid": submitting,
-			"Text": locales.Reset(request.Header.Get("Accept-Language")),
+			"Text": locales.Reset(request.Header.Get("Accept-Language"), service.minLength), "Minimum": service.minLength,
 		}
 		if err := resetPage.ExecuteTemplate(writer, "local_reset.html", data); err != nil {
 			http.Error(writer, "Unable to show password reset", http.StatusInternalServerError)
@@ -79,8 +78,7 @@ func (service *Service) LoginHandler(next http.Handler, audit auditLog) http.Han
 }
 
 func validReplacement(password, confirmation, temporary string) bool {
-	return password == confirmation && password != temporary && len(password) <= 72 &&
-		utf8.RuneCountInString(password) >= 8 && server.ValidatePassword(password) == nil
+	return password == confirmation && password != temporary && server.ValidatePassword(password) == nil
 }
 
 func (service *Service) challenge(ctx context.Context, request *http.Request, temporary string) (storage.Password, netstarPasswordReset, bool) {

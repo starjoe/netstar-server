@@ -23,11 +23,33 @@ NetStar 为自托管的 NetBird 网络增加新设备审批、流量查询和事
 
 此功能要求 Server 与 Dashboard 都包含本次改动。下文示例所用的历史发行版尚未包含该功能。请启用内置身份提供方和本地登录，无需单独部署 Events。拥有用户更新权限的所有者或管理员可为同一账户中的正常普通本地用户重置密码。本人、特权角色、服务用户、待审批或已封禁用户、外部身份均不适用。禁止跨子账户操作和使用个人访问令牌调用。
 
-`GET /api/selfhost/capabilities` 按当前登录身份返回 `local_password_reset`。控制台在确认时复查。`POST /api/selfhost/users/{userId}/reset-password` 独立校验权限，仅在本次响应中返回 `temporary_password` 与 `expires_at`，并设置 `Cache-Control: private, no-store`。使用 HTTPS，禁止在代理和日志中记录响应正文。用户须在 30 分钟内从本地登录页设置新密码，然后重新登录。重复重置会使上一次临时密码失效。临时密码过期后，请重新发起重置，旧密码不会恢复。
+`GET /api/selfhost/capabilities` 按当前登录身份返回 `local_password_reset`。控制台在确认时复查。`POST /api/selfhost/users/{userId}/reset-password` 独立校验权限，仅在本次响应中返回 `temporary_password` 与 `expires_at`，并设置 `Cache-Control: private, no-store`。使用 HTTPS，禁止在代理和日志中记录请求或响应正文。用户须在有效期内（默认 30 分钟）从本地登录页设置新密码，然后重新登录。重复重置会使上一次临时密码失效。临时密码过期后，请重新发起重置，旧密码不会恢复。
 
 服务端清除本地登录会话与刷新令牌，拒绝重置前的 JWT。MFA、个人访问令牌和已建立的设备隧道保留。审计事件为 `user.password.reset` 和 `user.password.change`。外部身份的密码仍在原身份提供方管理。升级前请同步备份 Management 和 Dex 数据。回滚前应完成所有待改密流程，包括已经过期的重置。旧版不识别临时密码，也不会执行新增的 JWT 撤销检查。
 
 当控制台与登录页同源且控制台在 `/licenses/server-source.tar.gz` 提供本次构建对应的完整服务端源码时，可用 `--build-arg NETSTAR_BUNDLED_SOURCE=1` 让登录页指向该归档。
+
+## 本地用户管理
+
+操作者和目标用户沿用上面的限制。每项操作均单独声明能力。请求使用 POST，路径为 `/api/selfhost/users/{userId}/` 加上表中的操作名。提交时携带界面显示的 `expected_email`，邮箱已变更时返回 HTTP 409。旧版控制台仍可用空请求重置密码。
+
+| 操作 | 能力字段 | 额外条件 | 审计事件 |
+| --- | --- | --- | --- |
+| `profile` | `local_profile_edit` | 提交 `expected_name`、`name` 和 `email`，内置 Dex 需使用 SQL 存储 | `user.local.profile.update` |
+| `profile` 修改登录邮箱 | `local_email_edit` | 本地所有者用自己的 `current_password` 确认。先处理未完成的重置、重名邮箱和冲突邀请 | `user.local.profile.update` |
+| `reset-mfa` | `local_mfa_reset` | 本地所有者用自己的 `current_password` 确认。已启用本地 MFA，用户已绑定 TOTP | `user.local.mfa.reset` |
+| `revoke-sessions` | `local_session_revoke` | 每次请求处理一人，保留未完成的密码重置 | `user.local.sessions.revoke` |
+
+重置 MFA 前请核实用户身份，下次登录时该用户须重新绑定验证器。更改登录邮箱后新邮箱标记为未验证。这两项操作都会结束原本地登录会话，保留密码、个人令牌和设备连接。仅改姓名不会结束会话。Management 和 Dex 分别提交数据，出错后请先核对两个存储和审计日志。补偿写入无法恢复已结束的会话。回滚镜像不会撤销资料及验证器变更。
+
+在 Management 服务设置环境变量并重启。无效配置会阻止本地用户管理服务启动。
+
+| 环境变量 | 默认值 | 范围 |
+| --- | --- | --- |
+| `NB_SELFHOST_PASSWORD_MIN_LENGTH` | `8` | 新密码至少 8–64 个 Unicode 字符，可按需设定。初始化、邀请接受和新建账号也适用，上限均为 72 个 UTF-8 字节 |
+| `NB_SELFHOST_RESET_TTL` | `30m` | 新签发的临时密码有效期，`5m` 至 `1h`，精确到整秒 |
+
+改密和接受邀请时需要大写字母、数字和特殊字符。已有密码继续有效。能力接口向本地用户返回 `local_password_min_length`，向符合条件的管理员返回 `local_reset_ttl_seconds`。
 
 ## 接入已有部署
 

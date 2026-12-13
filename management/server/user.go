@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	nbcontext "github.com/netbirdio/netbird/management/server/context"
 	"github.com/netbirdio/netbird/shared/auth"
@@ -306,6 +307,9 @@ func (am *DefaultAccountManager) UpdateUserPassword(ctx context.Context, account
 
 	if newPassword == "" {
 		return status.Errorf(status.InvalidArgument, "new password is required")
+	}
+	if err := ValidatePassword(newPassword); err != nil {
+		return status.Errorf(status.InvalidArgument, "invalid password: %v", err)
 	}
 
 	embeddedIdp, ok := am.idpManager.(*idp.EmbeddedIdPManager)
@@ -2063,8 +2067,6 @@ func (am *DefaultAccountManager) DeleteUserInvite(ctx context.Context, accountID
 	return nil
 }
 
-const minPasswordLength = 8
-
 // validatePassword checks password strength requirements.
 func validatePassword(password string) error {
 	return ValidatePassword(password)
@@ -2076,8 +2078,15 @@ func validatePassword(password string) error {
 // - At least 1 uppercase letter
 // - At least 1 special character
 func ValidatePassword(password string) error {
-	if len(password) < minPasswordLength {
-		return errors.New("password must be at least 8 characters long")
+	minimum, err := idp.LocalPasswordMinimum()
+	if err != nil {
+		return err
+	}
+	if !utf8.ValidString(password) || len(password) > 72 {
+		return errors.New("password must be valid UTF-8 and at most 72 bytes")
+	}
+	if utf8.RuneCountInString(password) < minimum {
+		return fmt.Errorf("password must be at least %d characters long", minimum)
 	}
 
 	var hasDigit, hasUpper, hasSpecial bool

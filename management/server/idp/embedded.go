@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -531,6 +532,19 @@ func (m *EmbeddedIdPManager) GetAllAccounts(ctx context.Context) (map[string][]*
 	return indexedUsers, nil
 }
 
+func LocalPasswordMinimum() (int, error) {
+	const setting = "NB_SELFHOST_PASSWORD_MIN_LENGTH"
+	value := os.Getenv(setting)
+	if value == "" {
+		return 8, nil
+	}
+	minimum, err := strconv.Atoi(value)
+	if err != nil || minimum < 8 || minimum > 64 {
+		return 0, fmt.Errorf("%s must be between 8 and 64", setting)
+	}
+	return minimum, nil
+}
+
 // CreateUser creates a new user in the embedded IdP.
 func (m *EmbeddedIdPManager) CreateUser(ctx context.Context, email, name, accountID, invitedByEmail string) (*UserData, error) {
 	if m.config.LocalAuthDisabled {
@@ -554,7 +568,11 @@ func (m *EmbeddedIdPManager) CreateUser(ctx context.Context, email, name, accoun
 	}
 
 	// Generate a random password for the new user
-	password := GeneratePassword(16, 2, 2, 2)
+	minimum, err := LocalPasswordMinimum()
+	if err != nil {
+		return nil, err
+	}
+	password := GeneratePassword(max(16, minimum), 2, 2, 2)
 
 	// Create the user via provider (handles hashing and ID generation)
 	// The provider returns an encoded user ID in Dex's format (base64 protobuf with connector ID)
