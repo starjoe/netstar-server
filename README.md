@@ -27,6 +27,24 @@ This change requires a Server and Dashboard built with the local reset feature. 
 
 The Server invalidates local sign-in sessions and refresh tokens and rejects pre-reset JWTs. MFA, personal access tokens and existing device tunnels are unchanged. Audit events use `user.password.reset` and `user.password.change`. Use the external provider for federated passwords. Back up Management and Dex together. An outstanding reset depends on the new Server, including after expiry. Have users finish before rollback. A downgrade also removes the new JWT revocation check.
 
+## Optional email recovery
+
+Email recovery is disabled by default. It runs on the embedded local sign-in page and works with a single Management instance. Verify ownership of each mailbox through an independent channel. Obtain the local member's exact `id` and email from the authenticated `/api/users?service_user=false` response. An administrator-entered address alone does not establish ownership. Only active ordinary local members are eligible. Owners, administrators, external identities, service users, blocked users and users pending approval are excluded.
+
+Set the following variables on the Management service, supply secrets through your deployment's secret manager and restart. Invalid or incomplete settings with recovery enabled prevent startup.
+
+| Variable | Value |
+| --- | --- |
+| `NB_SELFHOST_EMAIL_RECOVERY` | `true` to enable, `false` or unset to disable |
+| `NB_SELFHOST_RECOVERY_USERS` | JSON object mapping each approved Management user ID to one verified address, for example `{"<local-user-id>":"member@example.org"}`. Replace the placeholder with the real ID. |
+| `NB_SELFHOST_SMTP_ADDR` | SMTP hostname and port, for example `smtp.example.org:465`. Requires implicit TLS with a trusted certificate and AUTH PLAIN. |
+| `NB_SELFHOST_SMTP_FROM` | Sender mailbox without a display name |
+| `NB_SELFHOST_SMTP_USERNAME`, `NB_SELFHOST_SMTP_PASSWORD` | Dedicated SMTP account and credential |
+
+Use HTTPS and forward `/oauth2/` to the Server. Preserve the external host. Keep form bodies out of logs. Choose **Forgot password?** on the local login page. Enter the code only on that same site, then return to the original tab and sign in again. The request response is the same for all addresses. The code expires after 10 minutes or five incorrect attempts. A repeated request during the validity window will not replace the code. Use **I have a code** to reopen the form. The Server stores only a digest in memory. Restarting it discards all outstanding codes. Rate limits are per instance. Add per-client throttling at the trusted reverse proxy.
+
+The Server checks the current member ID, role, email in both stores, and password state again at redemption. A pending administrator reset takes precedence. Remove obsolete entries and reverify ownership after any address change. Requesting a code keeps existing logins active. Completing recovery ends local sessions, preserves MFA and requires a normal sign-in. Audit events are `user.local.recovery.sent` and `user.local.password.recovered`. The former means the SMTP relay accepted the message. To turn recovery off, unset the switch and restart. This does not undo password changes.
+
 For same-origin offline builds, use `--build-arg NETSTAR_BUNDLED_SOURCE=1` only when the Dashboard serves this exact Server source at `/licenses/server-source.tar.gz`.
 
 ## Manage local users

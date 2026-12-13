@@ -25,6 +25,7 @@ const (
 	StaticClientDashboard      = "netbird-dashboard"
 	StaticClientCLI            = "netbird-cli"
 	DefaultTOTPAuthenticatorID = "default-totp"
+	LocalRecoveryEnv           = "NB_SELFHOST_EMAIL_RECOVERY"
 	LocalConnectorID           = dex.LocalConnectorID
 
 	defaultCLIRedirectURL1        = "http://localhost:53000/"
@@ -214,6 +215,10 @@ func (c *EmbeddedIdPConfig) ToYAMLConfig() (*dex.YAMLConfig, error) {
 			},
 		},
 		StaticConnectors: c.StaticConnectors,
+	}
+
+	if os.Getenv(LocalRecoveryEnv) == "true" && !c.LocalAuthDisabled {
+		cfg.Frontend.Extra = map[string]string{"localRecovery": "true"}
 	}
 
 	// Always initialize MFA providers and sessions so TOTP can be toggled at runtime.

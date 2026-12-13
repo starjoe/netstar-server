@@ -23,11 +23,15 @@ import (
 var resetPage = template.Must(template.New("reset").Funcs(template.FuncMap{
 	"issuer": func() string { return "NetStar" },
 	"url":    func(_, asset string) string { return "/oauth2/" + asset },
-}).ParseFS(web.FS(), "templates/header.html", "templates/local_reset.html", "templates/footer.html"))
+}).ParseFS(web.FS(), "templates/header.html", "templates/local_reset.html", "templates/local_recovery.html", "templates/footer.html"))
 
 // LoginHandler handles temporary passwords before Dex authenticates the user.
 func (service *Service) LoginHandler(next http.Handler, audit auditLog) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/oauth2/local/recovery" && service.recovery != nil {
+			service.recoveryPage(writer, request, audit)
+			return
+		}
 		if request.Method != http.MethodPost || request.URL.Path != "/oauth2/auth/local/login" {
 			next.ServeHTTP(writer, request)
 			return
