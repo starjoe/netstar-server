@@ -51,25 +51,40 @@ files=("$ARCHIVE" source.tar.gz BUILD.txt NETSTAR-NOTICE.md SHA256SUMS)
 )
 images=$(bash .github/scripts/netstar-images.sh "$bundle/BUILD.txt" "$BUILD_TAG")
 notes="$RUNNER_TEMP/release-notes.md"
-cat > "$notes" <<EOF
-NetStar Server and Events $tag are maintained by $GITHUB_REPOSITORY_OWNER on NetBird $version. Use both images from this build. Local account controls include temporary passwords, profile and email changes, authenticator resets, session revocation and password policies. Email recovery is opt-in.
+gh api --paginate "$api/releases?per_page=100" \
+  --jq ".[] | select(.draft == false and .prerelease == false and ((.body // \"\") | contains(\"<!-- selfhost-release $UPSTREAM_REPOSITORY \"))) | .tag_name" |
+  python3 .github/scripts/netstar-notes.py "$tag" "$revision" "$upstream" > "$notes"
+cat >> "$notes" <<EOF
 
-基于 NetBird $version 的二开版，修订号为 ${tag##*.}。Server 和 Events 请使用本次构建的配套镜像。支持设备审批、七天流量记录、事件推送及本地用户管理，包括临时密码、首次登录改密、资料与邮箱修改、验证器重置、会话撤销和密码策略。邮件找回默认关闭。
+## 下载与校验 · Linux amd64
+
+Server 和 Events 请使用同一次构建的配套镜像，部署在同一台主机上。邮件找回默认关闭。将本页 **Assets** 下的 5 个发布附件放在同一目录，校验通过后再导入镜像。
+
+\`\`\`sh
+sha256sum -c SHA256SUMS && docker load -i $ARCHIVE
+\`\`\`
+
+Download all five assets into one directory. Run the matching Server and Events images on one host. Email recovery is opt-in.
+
+\`BUILD.txt\` 记录构建信息和镜像摘要，\`source.tar.gz\` 包含对应源码和构建脚本。导入后请按[中文升级指南]($site/blob/$revision/README.zh-CN.md)更新容器。
+
+<details>
+<summary>构建记录与镜像摘要 · Image digests</summary>
+
+<!-- netstar-images -->
+$images
+<!-- /netstar-images -->
+
+</details>
+
+### 源码与许可 · Source and licenses
+
+NetStar Server and Events $tag are maintained by $GITHUB_REPOSITORY_OWNER on NetBird $version. Matching source and build scripts are in \`source.tar.gz\`.
 
 - [中文使用说明]($site/blob/$revision/README.zh-CN.md) · [Installation and upgrade]($site/blob/$revision/README.md)
 - [Upstream $version]($GITHUB_SERVER_URL/$UPSTREAM_REPOSITORY/releases/tag/$version) · \`$upstream\`
 - [NetStar source]($site/tree/$revision) · \`$revision\` · [Changes from upstream]($site/compare/$upstream...$revision)
 - [Management and Events AGPLv3]($site/blob/$revision/management/LICENSE) · [Combined AGPLv3]($site/blob/$revision/combined/LICENSE) · [BSD-3-Clause]($site/blob/$revision/LICENSE) · [Copyright and modification notices]($site/blob/$revision/NETSTAR-NOTICE.md)
-
-### Linux amd64
-
-Download the five attached files into one directory. Run \`sha256sum -c SHA256SUMS\` before \`docker load -i $ARCHIVE\`. The matching source and build scripts are in \`source.tar.gz\`.
-
-将下方五个附件放在同一目录，先校验再导入镜像。构建记录与镜像摘要见 \`BUILD.txt\`，对应源码和构建脚本见 \`source.tar.gz\`。
-
-<!-- netstar-images -->
-$images
-<!-- /netstar-images -->
 
 $marker
 EOF

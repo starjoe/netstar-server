@@ -112,6 +112,8 @@ docker compose -f docker-compose.yml -f compose.events.split.yaml ps
 
 GitHub Release 和两个镜像的标签都保留官方 `vX.Y.Z`，只追加 `-netstar.N`。每个官方版本从 `1` 开始，同一版本下发布新提交时递增，重跑已发布的提交会保留原有标签和附件。程序内部用 `+netstar.N` 标记构建信息。`BUILD.txt` 记录上游提交、NetStar 提交、构建链接和镜像摘要。`source.tar.gz` 包含两个进程的对应源码与构建脚本。
 
+每个发行版都提供完整变更和官方版本链接。维护者可[按版本撰写更新说明](.github/release-notes/README.md)。未单独撰写时，发布流程会自动列出自上一版以来的主要变更。
+
 ## 版权与许可
 
 NetBird GmbH 和[原作者](AUTHORS)保留上游版权。NetStar 由 starjoe 独立维护，使用自己的图标。NetBird 名称用于说明来源与兼容性。WireGuard® 及其标志归各自权利人所有。[WireGuard 商标政策](https://www.wireguard.com/trademark-policy/) · [注明日期的修改和第三方声明](NETSTAR-NOTICE.md)
