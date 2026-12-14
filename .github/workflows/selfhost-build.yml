@@ -7,6 +7,10 @@ on:
       - '.github/upstream-preview'
       - '.github/scripts/*selfhost-preview.sh'
       - '.github/scripts/selfhost-upstream.sh'
+      - '.github/release-notes/*.md'
+      - '.github/scripts/netstar-notes.py'
+      - '.github/scripts/test-netstar-notes.sh'
+      - '.github/scripts/selfhost-release.sh'
       - '.github/workflows/selfhost-preview.yml'
       - '.github/workflows/selfhost-upstream.yml'
       - '.github/workflows/selfhost-build.yml'
@@ -49,6 +53,8 @@ jobs:
           persist-credentials: false
       - name: Test NetStar release numbering
         run: bash .github/scripts/test-netstar-tag.sh
+      - name: Test version-specific release notes
+        run: bash .github/scripts/test-netstar-notes.sh
       - name: Identify upstream version and archive the exact source
         run: bash .github/scripts/netstar-build.sh
       - id: bundle
@@ -103,6 +109,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.build.outputs.revision }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify and publish source, licenses and images
         env:

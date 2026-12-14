@@ -112,6 +112,8 @@ An hourly job checks for stable NetBird releases. A release can reuse a reviewed
 
 GitHub releases and both image tags keep the official `vX.Y.Z` and append `-netstar.N`. Each new upstream version starts at `1`. A new commit on the same version increments `N`. Repeating a published commit preserves its tag and assets. The running version uses `+netstar.N` as build metadata. `BUILD.txt` identifies the upstream revision, NetStar commit, build and image digests. `source.tar.gz` includes source and build scripts for both processes.
 
+Each release links to the full changes and the upstream version. Maintainers can [write version-specific notes](.github/release-notes/README.md) or let the workflow summarize the changes since the previous release.
+
 ## Copyright and licenses
 
 NetBird GmbH and the [original authors](AUTHORS) retain their copyrights. NetStar uses an independent name and icon. NetBird identifies the upstream project and supported clients. WireGuard® and its logo are registered trademarks of their owner. [WireGuard trademark policy](https://www.wireguard.com/trademark-policy/) · [Dated changes and notices](NETSTAR-NOTICE.md)
