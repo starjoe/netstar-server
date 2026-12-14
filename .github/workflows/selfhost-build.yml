@@ -3,6 +3,16 @@ name: Build NetStar Server and Events
 on:
   push:
     branches: [selfhost-traffic]
+    paths-ignore:
+      - '.github/upstream-preview'
+      - '.github/scripts/*selfhost-preview.sh'
+      - '.github/scripts/selfhost-upstream.sh'
+      - '.github/workflows/selfhost-preview.yml'
+      - '.github/workflows/selfhost-upstream.yml'
+      - '.github/workflows/selfhost-build.yml'
+      - 'README.md'
+      - 'README.zh-CN.md'
+      - 'NETSTAR-NOTICE.md'
   workflow_dispatch:
   # Merges made by GITHUB_TOKEN do not trigger a push workflow.
   workflow_call:

@@ -69,6 +69,10 @@ retry_pr() {
   jq -e --arg base "$SYNC_BASE" '.state == "open" and .base.ref == $base' <<< "$metadata" > /dev/null
   sha=$(jq -er .head.sha <<< "$metadata")
   head=$(jq -er .head.ref <<< "$metadata")
+  if [[ $head == upstream-preview/* ]]; then
+    echo "Preview branches cannot enter the stable release workflow." >&2
+    return 1
+  fi
   draft=$(jq -er '.draft | tostring' <<< "$metadata")
   author=$(jq -er .user.login <<< "$metadata")
   base=$(ref_sha)
@@ -91,7 +95,7 @@ retry_pr() {
 }
 
 prepare() {
-  local tag branch base sha release_sha existing draft=false message run_tests=true number
+  local tag branch base sha release_sha existing draft=false message run_tests=true number tree
   if [[ ${VERIFY_CURRENT:-false} == true ]]; then
     [[ -z ${PULL_REQUEST:-} ]] || { echo "Choose either the default branch or a pull request." >&2; return 1; }
     output sha "$(git rev-parse HEAD)"
@@ -127,15 +131,14 @@ prepare() {
 
   git config user.name 'github-actions[bot]'
   git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-  if git merge --no-ff --no-edit "$release_sha"; then
-    sha=$(git rev-parse HEAD)
+  if tree=$(bash .github/scripts/selfhost-preview.sh tree "$base" "$release_sha"); then
+    sha=$(git commit-tree "$tree" -p "$base" -p "$release_sha" -m "[self-hosted] Merge upstream $tag")
     message="Compatibility tests of the merged source run in [GitHub Actions]($actions_url)."
   else
-    if [[ -z $(git ls-files --unmerged) ]]; then
+    if [[ $? != 1 ]]; then
       echo "The upstream merge failed before it produced a conflict." >&2
       return 1
     fi
-    git merge --abort
     sha=$release_sha
     draft=true
     run_tests=false
@@ -152,7 +155,7 @@ prepare() {
 
   number=$(gh api "repos/$GITHUB_REPOSITORY/pulls" --method POST \
     -f base="$SYNC_BASE" -f head="$branch" -F draft="$draft" \
-    -f title="Merge upstream $tag" \
+    -f title="[self-hosted] Merge upstream $tag" \
     -f body="$(printf 'Upstream release [%s](https://github.com/%s/releases/tag/%s).\n\n%s\n' \
       "$tag" "$UPSTREAM_REPOSITORY" "$tag" "$message")" --jq .number)
   printf 'Upstream release: %s. Pull request: #%s.\n' "$tag" "$number" >> "$GITHUB_STEP_SUMMARY"

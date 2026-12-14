@@ -1,0 +1,38 @@
+name: Preview official main
+
+on:
+  schedule:
+    - cron: '23 22 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/upstream-preview'
+      - '.github/scripts/*selfhost-preview.sh'
+      - '.github/scripts/selfhost-upstream.sh'
+      - '.github/workflows/selfhost-preview.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selfhost-preview-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.repository_id == '1493072680' && (github.ref == 'refs/heads/selfhost-traffic' || github.event_name == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test conflict handling and release isolation
+        run: bash .github/scripts/test-selfhost-preview.sh
+      - name: Check official main without checking out upstream code
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_REPOSITORY: netbirdio/netbird
+        run: bash .github/scripts/selfhost-preview.sh check
