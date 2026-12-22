@@ -9,6 +9,8 @@ TLS mail delivery, single-use codes, localized forms and recovery audit events.
 Release and image tags now append a numbered NetStar revision to the official version.
 2026-12-14 · Added daily merge previews and restricted resolution reuse to matching stable releases.
 
+2026-12-22 · Allowed several reviewed conflict resolutions so main and a pending stable release can each use their own.
+
 2026-12-13 · Added capability and permission checks for administrator resets
 of local passwords, single-use recovery, session revocation, sign-in prompts
 and audit events. Offline builds can link to the bundled Server source.
