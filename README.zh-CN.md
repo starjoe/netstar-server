@@ -106,7 +106,7 @@ docker compose -f docker-compose.yml -f compose.events.split.yaml ps
 
 ## 构建与版本跟踪
 
-[官方 main 预检](https://github.com/starjoe/netstar-server/actions/workflows/selfhost-preview.yml)每天北京时间 06:23 运行，也可手动触发。它只读模拟合并，列出双方独有提交数、稳定版缺失提交数和冲突文件。遇到未解决的冲突，预检会报错。请从当前 `selfhost-traffic` 新建 `upstream-preview/*` 分支，合并官方 `main` 并解决冲突。测试后推送适配分支，将双亲合并提交的完整编号写入 `.github/upstream-preview` 单独提审。请勿丢弃二开提交或把适配分支直接合入正式分支。
+[官方 main 预检](https://github.com/starjoe/netstar-server/actions/workflows/selfhost-preview.yml)每天北京时间 06:23 运行，也可手动触发。它只读模拟合并，列出双方独有提交数、稳定版缺失提交数和冲突文件。遇到未解决的冲突，预检会报错。请从当前 `selfhost-traffic` 新建 `upstream-preview/*` 分支，合并官方 `main` 并解决冲突。测试后推送适配分支，将双亲合并提交的完整编号在 `.github/upstream-preview` 中新增一行，单独提审。旧编号保留到包含新改动的稳定版合入之后，因为较早切出的稳定版可能仍需要它。请勿丢弃二开提交或把适配分支直接合入正式分支。
 
 每小时检查 NetBird 最新稳定版。只有当正式分支包含适配时的二开基线、官方稳定标签包含适配时的上游提交，且全部冲突文件的三方版本完全一致，才会把审核过的冲突文件用于稳定版合并。适配分支的历史和其他改动不会带入。自动升级 PR 构建两个进程并验证注册、审批、上报和推送。必需测试通过且目标分支仍匹配时自动合并。冲突或测试失败会保留 PR，处理后可在 **Sync official releases** 输入编号重跑。确认已合入官方最新稳定版并校验附件后正式发布。单独维护预检、同步工作流和说明文档不会触发新版本。[同步记录](https://github.com/starjoe/netstar-server/actions/workflows/selfhost-upstream.yml) · [源码构建](SELFHOST.md#从源码构建)
 

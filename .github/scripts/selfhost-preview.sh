@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-resolve_preview() (
-  local pin first second extra previous status=0 record file entry scratch stage next
-  pin=$(git show "$base:.github/upstream-preview" 2>/dev/null) || return 1
+apply_preview() (
+  local pin=$1 first second extra previous status=0 record file entry scratch stage next
   [[ $pin =~ ^[0-9a-f]{40}$ ]] || return 1
   if ! git cat-file -e "$pin^{commit}" 2>/dev/null; then
     git fetch --no-tags --no-write-fetch-head origin "$pin" || return 1
@@ -36,6 +35,19 @@ resolve_preview() (
   echo "Reused matching conflict resolutions from $pin" >&2
   git write-tree || return 2
 )
+
+# A stable release can predate changes on main, so each may need its own
+# reviewed resolution. The first one matching the exact conflict is used.
+resolve_preview() {
+  local pins pin status
+  pins=$(git show "$base:.github/upstream-preview" 2>/dev/null) || return 1
+  while IFS= read -r pin <&3; do
+    status=0
+    apply_preview "$pin" || status=$?
+    [[ $status == 1 ]] || return "$status"
+  done 3<<< "$pins"
+  return 1
+}
 
 merge_candidate() {
   local base=$1 target=$2 status=0 result tree stages

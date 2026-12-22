@@ -83,6 +83,20 @@ echo changed > src/label
 changed=$(commit changed)
 expect_status 1 tree "$approved" "$changed"
 git switch -q base
+second=$(git commit-tree "$preview^{tree}" -p "$approved" -p "$changed" -m second)
+printf '%s\n' "$second" > .github/upstream-preview
+replaced=$(commit replaced)
+expect_status 0 tree "$replaced" "$changed"
+expect_status 1 tree "$replaced" "$release"
+for order in "$preview $second" "$second $preview"; do
+  printf '%s\n' $order > .github/upstream-preview
+  both=$(commit both)
+  for target in "$release" "$changed"; do
+    expect_status 0 tree "$both" "$target"
+    [[ $(git show "$(<result.log):src/label") == combined ]]
+  done
+  expect_status 1 tree "$both" "$backport"
+done
 echo later > src/label
 later=$(commit later)
 expect_status 1 tree "$later" "$main"
